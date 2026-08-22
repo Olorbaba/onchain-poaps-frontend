@@ -38,4 +38,8 @@ The Mini App is served from the same deployment. Before submitting the manifest 
 - Source: [onchain-poaps](https://github.com/jvaleskadevs/onchain-poaps)
 - Base Sepolia: `0xC3249356a483fbe17d5355D39105D2eA666d9de6`
 
+## Repository
+
+[github.com/Olorbaba/onchain-poaps-frontend](https://github.com/Olorbaba/onchain-poaps-frontend)
+
 The frontend does not modify or fork the supplied contract.
