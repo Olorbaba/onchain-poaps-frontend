@@ -8,7 +8,7 @@ type ProofPayload = { root: string; proofs: Record<string, any>; addresses?: str
 
 export default function MintPage() {
   const [mounted, setMounted] = useState(false);
-  const { address } = useAccount();
+  const { address, chain } = useAccount();
   useEffect(() => { setMounted(true); }, []);
   if (!mounted) return <div className="p-12 opacity-70">Loading mint center…</div>;
   const { data: total } = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "totalEvents" });
@@ -54,6 +54,7 @@ export default function MintPage() {
     <div className="mx-auto max-w-7xl px-5 py-12">
       <h1 className="section-title">Mint a POAP</h1>
       <p className="mt-3 max-w-2xl opacity-70">Select an event, review the exact artwork and metadata, then use any enabled mint path. Every method is one claim per wallet.</p>
+      {chain?.id !== 84532 && <p className="mt-4 rounded-2xl bg-gold/10 p-4 text-gold">Switch to Base Sepolia before minting this testnet deployment.</p>}
       <div className="mt-8 grid gap-8 lg:grid-cols-[380px_1fr]">
         <div className="space-y-5">
           <div className="card"><label className="label">Event ID</label><input type="number" min={0} max={Number(total ?? 0)} value={selected} onChange={(e) => setSelected(Math.max(0, Number(e.target.value)))} className="input" /></div>

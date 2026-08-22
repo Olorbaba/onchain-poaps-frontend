@@ -9,7 +9,7 @@ import { createAllowlistPayload } from "@/lib/merkle";
 
 function Manager() {
   const params = useSearchParams(); const initial = Number(params.get("event") ?? "1"); const [eventId, setEventId] = useState(Number.isFinite(initial) ? initial : 1);
-  const { address } = useAccount(); const chainId = useChainId(); const [listText, setListText] = useState(""); const [batchText, setBatchText] = useState(""); const [signatureRows, setSignatureRows] = useState<any[]>([]); const [qr, setQr] = useState(""); const [message, setMessage] = useState("");
+  const { address, chain } = useAccount(); const chainId = useChainId(); const [listText, setListText] = useState(""); const [batchText, setBatchText] = useState(""); const [signatureRows, setSignatureRows] = useState<any[]>([]); const [qr, setQr] = useState(""); const [message, setMessage] = useState("");
   const { data: rawEvent } = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "events", args: [BigInt(eventId)] });
   const { writeContract, data: hash, error, isPending } = useWriteContract(); const { isSuccess } = useWaitForTransactionReceipt({ hash });
   const event = useMemo(() => rawEvent ? {
@@ -28,9 +28,27 @@ function Manager() {
     writeContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "updateAllowlistRoot", args: [BigInt(eventId), payload.root as `0x${string}`] });
   }
   function downloadJson(filename: string, value: any) { const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = filename; link.click(); URL.revokeObjectURL(link.href); }
+  function hexToUint8Array(value: string): Uint8Array {
+    const bytes = value.startsWith("0x") ? value.slice(2) : value;
+    return new Uint8Array(bytes.match(/.{2}/g)?.map((byte) => parseInt(byte, 16)) ?? []);
+  }
+
   async function generateSignatures() {
-    const signer = window.ethereum; const rows = []; for (const recipient of batchText.split(/[\n,;\s]+/).filter(Boolean)) rows.push(await signRecipient(BigInt(eventId), chainId, recipient, { signMessage: ({ message }: any) => signer.request({ method: "personal_sign", params: [`0x${(message as Uint8Array).reduce((str, byte) => str + byte.toString(16).padStart(2, "0"), "")}`, address] }) }));
+    if (!window.ethereum || !address) { setMessage("Connect the creator wallet first."); return; }
+    const signer = window.ethereum;
+    const recipients = batchText.split(/[\n,;\s]+/).filter(Boolean).slice(0, 101);
+    const rows = [];
+    for (const recipient of recipients) {
+      const row = await signRecipient(BigInt(eventId), chainId, recipient, {
+        signMessage: async ({ message }: any) => await signer.request({
+          method: "personal_sign",
+          params: [`0x${Array.from(message as Uint8Array, (byte) => byte.toString(16).padStart(2, "0")).join("")}`, address]
+        })
+      });
+      rows.push({ ...row, signatureUrl: `${location.origin}/mint?event=${eventId}&signature=${row.signature}` });
+    }
     setSignatureRows(rows); downloadJson(`${eventId}-signatures.json`, rows);
+    setMessage(`Generated ${rows.length} signatures. The JSON download is ready.`);
   }
   async function makeQr(row: any) {
     const url = `${location.origin}/mint?event=${eventId}&signature=${row.signature}`; setQr(await QRCode.toDataURL(url, { width: 512, margin: 2, color: { dark: "#05060c", light: "#59f2e0" } }));
@@ -39,6 +57,7 @@ function Manager() {
     <div className="mx-auto max-w-7xl px-5 py-12">
       <h1 className="section-title">Creator manager</h1>
       <p className="mt-3 opacity-70">Only the registered creator can change configuration. Public controls close after 30 days; signature minting expires at day 37.</p>
+      {chain?.id !== 84532 && <p className="mt-4 rounded-2xl bg-gold/10 p-4 text-gold">Switch to Base Sepolia. This deployment is configured for contract 0xC3249356a483fbe17d5355D39105D2eA666d9de6.</p>}
       <div className="mt-8 card"><label className="label">Event ID</label><input type="number" min={0} className="input max-w-xs" value={eventId} onChange={(e) => setEventId(Number(e.target.value))} /></div>
       {!event ? <p className="mt-8 opacity-70">Loading POAP…</p> : !isCreator ? <div className="card mt-8"><h2 className="text-xl font-bold">Not creator</h2><p className="mt-2 opacity-70">Connect <code>{event.creator}</code> to manage this POAP.</p></div> : (
         <div className="mt-8 grid gap-7 lg:grid-cols-3">

@@ -28,7 +28,11 @@ npm run build
 npm start
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in your host environment. Any Node.js/static-capable host supporting Next.js standalone output works.
+Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in your host environment. The current production deployment targets Base Sepolia contract `0xC3249356a483fbe17d5355D39105D2eA666d9de6`; update `src/lib/contract.ts` and `src/lib/wagmi.tsx` for another deployment.
+
+## Farcaster Mini App
+
+The Mini App is served from the same deployment. Before submitting the manifest to Farcaster, replace the three `REPLACE_WITH_FARCASTER_SIGNED_*` values in `public/.well-known/farcaster.json` using Farcaster's manifest signing flow, then redeploy and publish `https://onchain-poaps-frontend.vercel.app/` as the Mini App URL.
 
 ## Contract
 - Source: [onchain-poaps](https://github.com/jvaleskadevs/onchain-poaps)
