@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <rect width="1600" height="900" fill="#05060c"/>
+  <circle cx="240" cy="130" r="260" fill="#8a7dff" opacity=".16"/>
+  <circle cx="1380" cy="780" r="300" fill="#59f2e0" opacity=".14"/>
+  <circle cx="330" cy="330" r="115" fill="#8a7dff" opacity=".18"/>
+  <circle cx="330" cy="330" r="85" fill="#05060c" stroke="#59f2e0" stroke-width="14"/>
+  <circle cx="330" cy="330" r="50" fill="none" stroke="#ffd166" stroke-width="10"/>
+  <text x="520" y="300" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="110" font-weight="900">Onchain POAPs</text>
+  <text x="524" y="420" fill="#c9d0e8" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700">Create · Mint · Collect · Verify</text>
+  <text x="526" y="500" fill="#8892b2" font-family="Arial, Helvetica, sans-serif" font-size="36">Fully onchain proofs of attendance on Base</text>
+</svg>

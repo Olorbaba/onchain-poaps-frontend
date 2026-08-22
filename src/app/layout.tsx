@@ -6,7 +6,34 @@ import { MiniAppReady } from "@/components/miniapp-ready";
 import { MiniAppNavigation } from "@/components/miniapp-navigation";
 import { BackButton } from "@/components/back-button";
 
-export const metadata: Metadata = { title: "Onchain POAPs — Create, mint & collect", description: "Open-source website and Farcaster Mini App for fully onchain proof-of-attendance POAPs on Base." };
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://onchain-poaps-frontend.vercel.app";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: "Onchain POAPs — Create, mint & collect",
+  description: "Open-source website and Farcaster Mini App for fully onchain proof-of-attendance POAPs on Base.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/app-icon.svg", type: "image/svg+xml", sizes: "any" }
+    ],
+    apple: [{ url: "/app-icon.svg", sizes: "180x180" }]
+  },
+  openGraph: {
+    title: "Onchain POAPs — Create, mint & collect",
+    description: "Create, distribute, mint, collect, and verify fully onchain proof-of-attendance POAPs on Base.",
+    url: "/",
+    siteName: "Onchain POAPs",
+    images: [{ url: "/og-image.svg", width: 1200, height: 630, alt: "Onchain POAPs — Create, Mint, Collect, Verify on Base" }],
+    type: "website"
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Onchain POAPs — Create, mint & collect",
+    description: "Create, distribute, mint, collect, and verify fully onchain proof-of-attendance POAPs on Base.",
+    images: ["/twitter-image.svg"]
+  }
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

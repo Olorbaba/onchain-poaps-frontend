@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#05060c"/>
+      <stop offset="100%" stop-color="#101427"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8a7dff"/>
+      <stop offset="100%" stop-color="#59f2e0"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="28"/></filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="180" cy="90" r="180" fill="#8a7dff" opacity=".18" filter="url(#glow)"/>
+  <circle cx="1050" cy="560" r="200" fill="#59f2e0" opacity=".14" filter="url(#glow)"/>
+  <rect x="80" y="70" width="1040" height="490" rx="52" fill="#0b0d17" stroke="#20243a" stroke-width="3"/>
+  <circle cx="220" cy="210" r="82" fill="url(#brand)" opacity=".16"/>
+  <circle cx="220" cy="210" r="62" fill="#05060c" stroke="url(#brand)" stroke-width="10"/>
+  <circle cx="220" cy="210" r="38" fill="none" stroke="#ffd166" stroke-width="7"/>
+  <text x="360" y="190" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="900">Onchain</text>
+  <text x="360" y="280" fill="#59f2e0" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="900">POAPs</text>
+  <text x="120" y="400" fill="#c9d0e8" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700">Create · Mint · Collect · Verify</text>
+  <text x="120" y="455" fill="#8892b2" font-family="Arial, Helvetica, sans-serif" font-size="26">Proofs of attendance on Base</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="800">
+    <rect x="120" y="495" width="150" height="44" rx="22" fill="#8a7dff" opacity=".18"/><text x="158" y="524" fill="#8a7dff">CREATE</text>
+    <rect x="290" y="495" width="140" height="44" rx="22" fill="#59f2e0" opacity=".15"/><text x="325" y="524" fill="#59f2e0">MINT</text>
+    <rect x="450" y="495" width="160" height="44" rx="22" fill="#ffd166" opacity=".13"/><text x="488" y="524" fill="#ffd166">COLLECT</text>
+    <rect x="630" y="495" width="160" height="44" rx="22" fill="#ffffff" opacity=".08"/><text x="668" y="524" fill="#ffffff">VERIFY</text>
+  </g>
+</svg>
