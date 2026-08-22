@@ -1,0 +1,10 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+:root { color-scheme: dark; }
+body { background-image: radial-gradient(circle at 12% 8%, rgba(138,125,255,.16), transparent 30%), radial-gradient(circle at 88% 0%, rgba(89,242,224,.13), transparent 35%); }
+.card { @apply rounded-3xl border border-edge bg-panel p-6 shadow-glow; }
+.input { @apply w-full rounded-2xl border border-edge bg-ink/70 px-4 py-3 outline-none transition focus:border-violet; }
+.label { @apply mb-2 block text-sm font-bold uppercase tracking-wide opacity-80; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-bold transition disabled:cursor-not-allowed disabled:opacity-40; }
+.btn-primary { @apply btn bg-gradient-to-r from-violet to-cyan text-ink hover:brightness-110; }
+.btn-ghost { @apply btn border border-edge bg-white/5 hover:bg-white/10; }
+.section-title { @apply text-4xl font-black tracking-tight md:text-6xl; }

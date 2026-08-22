@@ -1,0 +1,14 @@
+import "./globals.css";
+import type { Metadata } from "next";
+import { Providers } from "@/components/providers";
+import { SiteHeader } from "@/components/site-header";
+
+export const metadata: Metadata = { title: "Onchain POAPs — Create, mint & collect", description: "Open-source website and Farcaster Mini App for fully onchain proof-of-attendance POAPs on Base." };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en"><body className="min-h-dvh bg-ink text-white antialiased">
+      <Providers><SiteHeader /><main>{children}</main></Providers>
+    </body></html>
+  );
+}

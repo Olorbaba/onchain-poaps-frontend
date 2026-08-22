@@ -1,0 +1,10 @@
+{
+  "name": "Onchain POAPs",
+  "shortName": "POAPs",
+  "icon": "/icon.svg",
+  "splashImage": "/splash.png",
+  "splashBackgroundColor": "#05060c",
+  "homeUrl": "/",
+  "webUrl": "/",
+  "version": "1.0.0"
+}
