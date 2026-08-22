@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { CONTRACT_ADDRESS, poapAbi } from "@/lib/contract";
 import { PoapCard, useMetadata, type EventRecord } from "@/components/poap-card";
 
@@ -9,6 +9,7 @@ type ProofPayload = { root: string; proofs: Record<string, any>; addresses?: str
 
 function MintPage() {
   const { address, chain } = useAccount();
+  const publicClient = usePublicClient();
   const { data: total } = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "totalEvents" });
   const [selected, setSelected] = useState(1);
   const [proofText, setProofText] = useState("");
@@ -20,8 +21,23 @@ function MintPage() {
   const claimedQuery = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "hasClaimed", args: [BigInt(selected), address ?? "0x"], query: { enabled: Boolean(address) } });
   const rawEvent = eventQuery.data; const uri = uriQuery.data; const claimed = claimedQuery.data;
   const { data: metadata } = useMetadata(selected, uri);
-  const { writeContract, data: txHash, error: txError, isPending } = useWriteContract();
-  const { isSuccess } = useWaitForTransactionReceipt({ hash: txHash });
+  const { writeContract, data: txHash, error: txError, isPending, isSuccess: writeSuccess } = useWriteContract();
+  const [receiptStatus, setReceiptStatus] = useState<"idle" | "waiting" | "success" | "error">("idle");
+
+  useEffect(() => {
+    if (!txHash || !publicClient) return;
+    let alive = true;
+    setReceiptStatus("waiting");
+    (async () => {
+      try {
+        await publicClient.waitForTransactionReceipt({ hash: txHash });
+        if (alive) setReceiptStatus("success");
+      } catch {
+        if (alive) setReceiptStatus("error");
+      }
+    })();
+    return () => { alive = false; };
+  }, [publicClient, txHash]);
 
   const event: EventRecord | undefined = useMemo(() => rawEvent ? {
     eventId: selected, name: rawEvent[0], description: rawEvent[1], eventDate: rawEvent[2],
@@ -76,8 +92,8 @@ function MintPage() {
             </div>
             );
           })}
-          {(error || txError) && <p className="text-sm text-rose-400">{error ?? txError?.message}</p>}
-          {isSuccess && <p className="rounded-2xl bg-emerald-400/10 p-4 text-emerald-300">Minted successfully. <a className="underline" target="_blank" href={`https://sepolia.basescan.org/tx/${txHash}`}>Verify transaction</a></p>}
+          {(error || txError || receiptStatus === "error") && <p className="text-sm text-rose-400">{error ?? (txError instanceof Error ? txError.message : "Could not confirm the transaction.")}</p>}
+          {(writeSuccess || receiptStatus === "success") && <p className="rounded-2xl bg-emerald-400/10 p-4 text-emerald-300">Minted successfully. <a className="underline" target="_blank" href={`https://sepolia.basescan.org/tx/${txHash}`}>Verify transaction</a></p>}
         </div>
       </div>
     </div>
