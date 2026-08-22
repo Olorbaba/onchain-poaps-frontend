@@ -1,8 +1,8 @@
 {
   "accountAssociation": {
-    "header": "REPLACE_WITH_FARCASTER_SIGNED_HEADER",
-    "payload": "REPLACE_WITH_FARCASTER_SIGNED_PAYLOAD",
-    "signature": "REPLACE_WITH_FARCASTER_SIGNED_SIGNATURE"
+    "header": "eyJmaWQiOjIxMjY3MiwidHlwZSI6ImN1c3RvZHkiLCJrZXkiOiIweDMyZjhENjMzRjdhQWVENzgyNjRiNTFjNzY3NzExNmYzNGZiMjFkMzkifQ",
+    "payload": "eyJkb21haW4iOiJvbmNoYWluLXBvYXBzLWZyb250ZW5kLnZlcmNlbC5hcHAifQ",
+    "signature": "MgnBWqAYIwgio/AiKOTQltPGSSfhUDqZf5kZp9nqCyAhZz9lkz7IqssoaVLM8XKp2smIMhuG5xeN1tBH7+G3Mxw="
   },
   "miniapp": {
     "version": "1",
