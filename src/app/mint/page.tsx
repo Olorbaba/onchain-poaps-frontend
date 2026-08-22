@@ -1,16 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { CONTRACT_ADDRESS, poapAbi } from "@/lib/contract";
 import { PoapCard, useMetadata, type EventRecord } from "@/components/poap-card";
 
 type ProofPayload = { root: string; proofs: Record<string, any>; addresses?: string[] };
 
-export default function MintPage() {
-  const [mounted, setMounted] = useState(false);
+function MintPage() {
   const { address, chain } = useAccount();
-  useEffect(() => { setMounted(true); }, []);
-  if (!mounted) return <div className="p-12 opacity-70">Loading mint center…</div>;
   const { data: total } = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "totalEvents" });
   const [selected, setSelected] = useState(1);
   const [proofText, setProofText] = useState("");
@@ -85,3 +83,8 @@ export default function MintPage() {
     </div>
   );
 }
+
+export default dynamic(() => Promise.resolve(MintPage), {
+  ssr: false,
+  loading: () => <div className="p-12 opacity-70">Loading mint center…</div>
+});

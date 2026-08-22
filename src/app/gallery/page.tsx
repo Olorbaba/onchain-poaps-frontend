@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPublicClient, http } from "viem";
 import { base, baseSepolia } from "wagmi/chains";
 import { useAccount } from "wagmi";
 import { PoapCard, type EventRecord } from "@/components/poap-card";
 import { CONTRACT_ADDRESS, poapAbi, newMintEventAbi } from "@/lib/contract";
 
-export default function GalleryPage() {
+function GalleryPage() {
   const { address, chain } = useAccount(); const [items, setItems] = useState<{ event: EventRecord; metadata: any }[]>([]); const [loading, setLoading] = useState(false); const [error, setError] = useState<string>();
   useEffect(() => {
     if (!address) { setItems([]); return; }
@@ -33,3 +34,8 @@ export default function GalleryPage() {
     </div>
   );
 }
+
+export default dynamic(() => Promise.resolve(GalleryPage), {
+  ssr: false,
+  loading: () => <div className="p-12 opacity-70">Loading collection…</div>
+});
