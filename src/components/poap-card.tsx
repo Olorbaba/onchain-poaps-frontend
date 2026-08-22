@@ -14,8 +14,11 @@ export async function decodeUri(uri: string) {
 export function useMetadata(eventId?: number, uri?: string) {
   const [metadata, setMetadata] = useState<any>(null);
   useEffect(() => {
-    if (!uri || !eventId) return; let alive = true;
-    decodeUri(uri).then((value) => alive && setMetadata(value)).catch(() => null);
+    if (!uri || !eventId) { setMetadata(null); return; }
+    let alive = true;
+    decodeUri(uri)
+      .then((value) => { if (alive && value && typeof value === "object") setMetadata(value); else if (alive) setMetadata(null); })
+      .catch(() => { if (alive) setMetadata(null); });
     return () => { alive = false; };
   }, [eventId, uri]);
   return metadata;

@@ -47,7 +47,9 @@ function MintPage() {
 
   useEffect(() => { try { setProofData(proofText.trim() ? JSON.parse(proofText) : null); setError(undefined); } catch { setProofData(null); setError("Proof JSON is invalid."); } }, [proofText]);
 
-  const userProof = proofData && address ? proofData.proofs[address.toLowerCase()] : null;
+  const userProof = proofData && typeof proofData === "object" && proofData.proofs && address
+    ? proofData.proofs[address.toLowerCase()] ?? null
+    : null;
   const signatureWindow = event ? Number(event.createdAt) * 1000 + 37 * 86400000 > Date.now() : false;
   const canMintPublic = Boolean(event?.isPublic && !claimed);
   const canMintAllowlist = Boolean(event?.allowlistRoot !== "0x0000000000000000000000000000000000000000000000000000000000000000" && userProof && !claimed);
