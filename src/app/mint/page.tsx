@@ -20,7 +20,7 @@ function MintPage() {
   const uriQuery = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "uri", args: [BigInt(selected)], query: { enabled: selected > 0 } });
   const claimedQuery = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "hasClaimed", args: [BigInt(selected), address ?? "0x"], query: { enabled: Boolean(address) } });
   const rawEvent = eventQuery.data; const uri = uriQuery.data; const claimed = claimedQuery.data;
-  const { data: metadata } = useMetadata(selected, uri);
+  const metadata = useMetadata(selected, uri);
   const { writeContract, data: txHash, error: txError, isPending, isSuccess: writeSuccess } = useWriteContract();
   const [receiptStatus, setReceiptStatus] = useState<"idle" | "waiting" | "success" | "error">("idle");
 
