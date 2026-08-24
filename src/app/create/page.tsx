@@ -1,15 +1,36 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { decodeEventLog } from "viem";
 import Link from "next/link";
-import { CONTRACT_ADDRESS, poapAbi } from "@/lib/contract";
+import { CONTRACT_ADDRESS, newEventAbi, poapAbi } from "@/lib/contract";
 import { optimizeSvg, validateSvg } from "@/lib/svg";
 
 export default function CreatePage() {
-  const { address } = useAccount(); const [form, setForm] = useState({ name: "", description: "", date: "", location: "", svg: "", externalUrl: "", soulbound: true, isPublic: false }); const [status, setStatus] = useState<string>(); const [optimized, setOptimized] = useState(false); const [preview, setPreview] = useState("");
+  const { address } = useAccount(); const [form, setForm] = useState({ name: "", description: "", date: "", location: "", svg: "", externalUrl: "", soulbound: true, isPublic: false }); const [status, setStatus] = useState<string>(); const [optimized, setOptimized] = useState(false); const [preview, setPreview] = useState(""); const [copied, setCopied] = useState(false);
   const { writeContract, data: hash, error, isPending } = useWriteContract(); const { isLoading, isSuccess, data: receipt } = useWaitForTransactionReceipt({ hash });
   const update = (key: string, value: any) => setForm((old) => ({ ...old, [key]: value }));
   const validation = form.svg ? validateSvg(form.svg) : { ok: false, error: "SVG artwork is required." };
+
+  async function shareToFarcaster() {
+    if (!shareText) return;
+    const miniApp = await import("@farcaster/miniapp-sdk").then((module) => module.sdk).catch(() => null);
+    if (miniApp && await miniApp.isInMiniApp().catch(() => false)) {
+      const compose = (miniApp as any).actions?.composeCast;
+      if (compose) {
+        await compose({ text: shareText, embeds: [mintUrl] });
+        return;
+      }
+    }
+    window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(shareText)}&embeds[]=${encodeURIComponent(mintUrl)}`, "_blank", "noopener,noreferrer");
+  }
+
+  async function copyMintLink() {
+    if (!mintUrl) return;
+    await navigator.clipboard.writeText(mintUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
 
   async function optimize() { setStatus("Optimizing SVG…"); try { const result = await optimizeSvg(form.svg); update("svg", result); setPreview(result); setOptimized(true); setStatus(`Optimized by ${Math.max(0, Math.round((form.svg.length - result.length) / form.svg.length * 100))}%.`); } catch { setStatus("SVGO could not parse this SVG."); } }
   function submit() {
@@ -20,7 +41,23 @@ export default function CreatePage() {
       (form.soulbound ? 1 : 0) | (form.isPublic ? 2 : 0)
     ]});
   }
-  const newEventLog = receipt?.logs?.find((log) => log.address.toLowerCase() === CONTRACT_ADDRESS.toLowerCase());
+  const newEventLog = useMemo(() => receipt?.logs?.map((log) => {
+    try {
+      return { log, decoded: decodeEventLog({ abi: [newEventAbi], data: log.data, topics: log.topics }) };
+    } catch {
+      return null;
+    }
+  }).find((item) => item?.log.address.toLowerCase() === CONTRACT_ADDRESS.toLowerCase())?.decoded, [receipt]);
+  const newEventId = newEventLog ? Number(newEventLog.args.eventId) : undefined;
+  const mintUrl = newEventId ? `${typeof window === "undefined" ? "" : window.location.origin}/mint?eventId=${newEventId}` : "";
+  const shareText = newEventId ? [
+    `${form.name || "A new Onchain POAP"} is live on Base.`,
+    form.description,
+    form.isPublic ? "Public mint is open." : "Eligible wallets only.",
+    `Mint: ${mintUrl}`,
+    `App: ${window.location.origin}`,
+    "Open source: https://github.com/Olorbaba/onchain-poaps-frontend"
+  ].filter(Boolean).join("\n\n") : "";
   return (
     <div className="mx-auto max-w-7xl px-5 py-12">
       <h1 className="section-title">Register a POAP</h1>
@@ -41,7 +78,37 @@ export default function CreatePage() {
           <button onClick={submit} disabled={!address || !validation.ok || !form.name || isPending || isLoading} className="btn-primary">{isPending || isLoading ? "Confirm transaction" : "Register on Base"}</button>
           {!address && <p className="text-sm text-gold">Connect your creator wallet first.</p>}
           {error && <p className="break-all text-sm text-rose-400">{error.message}</p>}
-          {isSuccess && newEventLog?.topics?.[1] && <div className="rounded-2xl bg-emerald-400/10 p-5 text-emerald-300"><strong>POAP registered!</strong> <Link href={`/manage?event=${Number(BigInt(newEventLog.topics[1]))}`} className="underline">Open manager</Link></div>}
+          {isSuccess && newEventId !== undefined && (
+            <div className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-6 text-emerald-100">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-black">POAP registered</h2>
+                  <p className="mt-1 text-sm opacity-80">Event #{newEventId} is live on Base Sepolia.</p>
+                </div>
+                <div className="h-20 w-20 overflow-hidden rounded-2xl border border-emerald-400/30 bg-black">
+                  {form.svg && <img src={`data:image/svg+xml;utf8,${encodeURIComponent(form.svg)}`} alt={form.name} className="h-full w-full object-cover" />}
+                </div>
+              </div>
+              <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2">
+                <div><dt className="opacity-60">Name</dt><dd className="font-bold">{form.name}</dd></div>
+                <div><dt className="opacity-60">Mint status</dt><dd>{form.isPublic ? "Public mint open" : "Private / allowlist or signature"}</dd></div>
+                <div><dt className="opacity-60">Transfer status</dt><dd>{form.soulbound ? "Soulbound" : "Transferable"}</dd></div>
+                <div><dt className="opacity-60">Mint link</dt><dd className="break-all font-mono">{mintUrl}</dd></div>
+              </dl>
+              <p className="mt-4 text-sm opacity-80">
+                {form.isPublic
+                  ? "Anyone with this mint link can claim once while public mint remains enabled."
+                  : "Only wallets with a valid allowlist proof or creator signature can claim. Distribute access through the manager."}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button className="btn-ghost" onClick={copyMintLink}>{copied ? "Copied" : "Copy mint link"}</button>
+                <Link className="btn-primary" href={`/mint?eventId=${newEventId}`}>Open mint page</Link>
+                <button className="btn-ghost" onClick={shareToFarcaster}>Share to Farcaster</button>
+                <a className="btn-ghost" target="_blank" rel="noreferrer" href={`https://sepolia.basescan.org/tx/${hash}`}>View on BaseScan</a>
+                <Link className="btn-ghost" href={`/manage?event=${newEventId}`}>Go to manage event</Link>
+              </div>
+            </div>
+          )}
           {status && <p className="text-sm text-cyan">{status}</p>}
         </div>
         <aside className="space-y-5"><div className="card"><h2 className="mb-4 text-xl font-bold">Live preview</h2><div className="aspect-square overflow-hidden rounded-2xl border border-edge bg-black">{preview && validation.ok ? <img src={`data:image/svg+xml;utf8,${encodeURIComponent(preview)}`} alt="POAP preview" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-center text-sm opacity-50">Paste valid SVG<br />to preview</div>}</div></div>

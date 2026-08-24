@@ -64,3 +64,12 @@ export const newMintEventAbi = {
     { name: "recipient", type: "address", indexed: true }
   ]
 } as const;
+
+export const newEventAbi = {
+  type: "event", name: "NewEvent",
+  inputs: [
+    { name: "eventId", type: "uint256", indexed: true },
+    { name: "name", type: "string", indexed: false },
+    { name: "creator", type: "address", indexed: true }
+  ]
+} as const;
