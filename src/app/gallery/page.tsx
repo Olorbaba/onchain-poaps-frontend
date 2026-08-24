@@ -1,37 +1,47 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { createPublicClient, http } from "viem";
-import { base, baseSepolia } from "wagmi/chains";
-import { useAccount } from "wagmi";
+import { createPublicClient, fallback, http } from "viem";
+import { useAccount, usePublicClient } from "wagmi";
+import { baseSepolia } from "wagmi/chains";
 import { PoapCard, decodeUri, type EventRecord } from "@/components/poap-card";
-import { CONTRACT_ADDRESS, poapAbi, newMintEventAbi } from "@/lib/contract";
+import { CONTRACT_ADDRESS, poapAbi } from "@/lib/contract";
 
 type GalleryItem = { event: EventRecord; metadata: any; minted: boolean };
 
 function GalleryPage() {
   const { address, chain } = useAccount();
+  const publicClient = usePublicClient();
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [detailId, setDetailId] = useState<number>();
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [manualInput, setManualInput] = useState("");
+  const [manualError, setManualError] = useState<string>();
   useEffect(() => {
     if (!address) { setItems([]); return; }
-    const selectedChain = chain?.id === base.id ? base : baseSepolia;
+    const selectedChain = baseSepolia;
     const client = createPublicClient({ chain: selectedChain, transport: http(selectedChain.rpcUrls.default.http[0]) });
     setLoading(true); setError(undefined);
     (async () => {
-      const logs = await client.getLogs({ address: CONTRACT_ADDRESS, event: newMintEventAbi, args: { recipient: address }, fromBlock: 0n, toBlock: "latest" });
-      const uniqueIds = [...new Set(logs.map((log) => log.args.eventId!))];
+      const total = await client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "totalEvents" });
+      const eventIds: bigint[] = [];
+      const batchSize = 20;
+      for (let startIndex = 0n; startIndex < total; startIndex += BigInt(batchSize)) {
+        const batch = Array.from({ length: Number(total - startIndex > batchSize ? batchSize : total - startIndex) }, (_, index) => startIndex + BigInt(index));
+        const claims = await Promise.all(batch.map((eventId) =>
+          client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "hasClaimed", args: [eventId, address] }).catch(() => false)
+        ));
+        batch.forEach((eventId, index) => { if (claims[index]) eventIds.push(eventId); });
+      }
       const results: GalleryItem[] = [];
       const failed = new Set<bigint>();
-      for (const eventId of uniqueIds.reverse()) {
+      for (const eventId of eventIds.reverse()) {
         try {
-          const [rawEvent, uri, claimed] = await Promise.all([
+          const [rawEvent, uri] = await Promise.all([
             client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "events", args: [eventId] }),
-            client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "uri", args: [eventId] }),
-            client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "hasClaimed", args: [eventId, address] })
+            client.readContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "uri", args: [eventId] })
           ]);
           const metadata = await decodeUri(uri).catch(() => null);
           results.push({
@@ -41,7 +51,7 @@ function GalleryPage() {
               isSoulbound: rawEvent[9], isPublic: rawEvent[10], allowlistRoot: rawEvent[4]
             },
             metadata: metadata ?? { name: rawEvent[0], description: rawEvent[1] },
-            minted: claimed
+            minted: true
           });
         } catch {
           failed.add(eventId);
@@ -51,7 +61,30 @@ function GalleryPage() {
       setItems(results.reverse());
       setHasLoaded(true);
     })().catch(() => setError("Could not load mint history. Refresh or switch network.")).finally(() => setLoading(false));
-  }, [address, chain?.id]);
+    }, [address, chain?.id, publicClient]);
+
+  function addManualEvent() {
+    const eventId = Number(manualInput);
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      setManualError("Enter a positive event ID.");
+      return;
+    }
+    if (items.some((item) => item.event.eventId === eventId)) {
+      setDetailId(eventId);
+      setManualError(undefined);
+      return;
+    }
+    setItems((current) => [{
+      event: {
+        eventId, name: `POAP #${eventId}`, description: "", eventDate: 0n, location: "", creator: "0x0000000000000000000000000000000000000000",
+        createdAt: 0n, externalUrl: "", isSoulbound: true, isPublic: false, allowlistRoot: "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      metadata: { name: `POAP #${eventId}`, description: "Onchain data could not be loaded." },
+      minted: true
+    }, ...current]);
+    setDetailId(eventId);
+    setManualError(undefined);
+  }
 
   const detail = useMemo(() => items.find((item) => item.event.eventId === detailId), [detailId, items]);
   const detailMetadata = detail?.metadata;
@@ -117,7 +150,7 @@ function GalleryPage() {
                     <div className="flex flex-wrap gap-3">
                       <a className="btn-ghost" target="_blank" rel="noreferrer" href={`https://sepolia.basescan.org/address/${owner ?? CONTRACT_ADDRESS}`}>Verify on BaseScan</a>
                       <a className="btn-ghost" target="_blank" rel="noreferrer" href={`https://testnets.opensea.io/assets/base-sepolia/${CONTRACT_ADDRESS}/${detail.event.eventId}`}>OpenSea</a>
-                      <a className="btn-primary" href={`/verify?wallet=${owner}&eventId=${detail.event.eventId}`}>Verify page</a>
+                      <a className="btn-primary" href={`/verify?wallet=${owner ?? address}&eventId=${detail.event.eventId}`}>Verify page</a>
                     </div>
                   </div>
                 </div>
@@ -130,6 +163,14 @@ function GalleryPage() {
           <h2 className="text-xl font-bold">No POAPs yet</h2>
           <p className="mt-2 opacity-70">Your collection is empty. Open a direct mint link, or enter an event ID to claim your first onchain POAP.</p>
           <a className="btn-primary mt-4" href="/mint">Mint your first POAP</a>
+          <div className="mt-6 border-t border-edge pt-5">
+            <label className="label">Add event ID manually</label>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+              <input className="input" type="number" min={1} value={manualInput} onChange={(event) => setManualInput(event.target.value)} placeholder="123" />
+              <button className="btn-ghost" onClick={addManualEvent}>Add to gallery</button>
+            </div>
+            {manualError && <p className="mt-2 text-sm text-rose-400">{manualError}</p>}
+          </div>
         </div>
       )}
     </div>
