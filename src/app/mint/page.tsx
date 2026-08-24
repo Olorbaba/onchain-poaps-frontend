@@ -1,17 +1,25 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { CONTRACT_ADDRESS, poapAbi } from "@/lib/contract";
 import { PoapCard, useMetadata, type EventRecord } from "@/components/poap-card";
 
 type ProofPayload = { root: string; proofs: Record<string, any>; addresses?: string[] };
 
-function MintPage() {
+const ZERO_HASH = "0x0000000000000000000000000000000000000000000000000000000000000000";
+
+function MintExperience() {
+  const params = useSearchParams();
   const { address, chain } = useAccount();
   const publicClient = usePublicClient();
   const { data: total } = useReadContract({ address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "totalEvents" });
-  const [selected, setSelected] = useState(1);
+  const [selected, setSelected] = useState(() => {
+    const initial = Number(params.get("eventId") ?? params.get("event") ?? "1");
+    return Number.isInteger(initial) && initial > 0 ? initial : 1;
+  });
   const [proofText, setProofText] = useState("");
   const [signature, setSignature] = useState("");
   const [proofData, setProofData] = useState<ProofPayload | null>(null);
@@ -39,20 +47,50 @@ function MintPage() {
     return () => { alive = false; };
   }, [publicClient, txHash]);
 
+  useEffect(() => {
+    const linkedEvent = Number(params.get("eventId") ?? params.get("event"));
+    if (Number.isInteger(linkedEvent) && linkedEvent > 0) setSelected(linkedEvent);
+    const linkedSignature = params.get("signature");
+    if (linkedSignature && /^0x[0-9a-f]+$/i.test(linkedSignature)) setSignature(linkedSignature);
+    const linkedProof = params.get("proof");
+    if (linkedProof && linkedProof.trim()) setProofText(decodeURIComponent(linkedProof));
+  }, [params]);
+
   const event: EventRecord | undefined = useMemo(() => rawEvent ? {
     eventId: selected, name: rawEvent[0], description: rawEvent[1], eventDate: rawEvent[2],
     location: rawEvent[3], creator: rawEvent[6], createdAt: rawEvent[7], externalUrl: rawEvent[8],
     isSoulbound: rawEvent[9], isPublic: rawEvent[10], allowlistRoot: rawEvent[4]
   } : undefined, [rawEvent, selected]);
 
-  useEffect(() => { try { setProofData(proofText.trim() ? JSON.parse(proofText) : null); setError(undefined); } catch { setProofData(null); setError("Proof JSON is invalid."); } }, [proofText]);
+  useEffect(() => {
+    const value = proofText.trim();
+    if (!value) { setProofData(null); setError(undefined); return; }
+    try {
+      const parsed = JSON.parse(value);
+      let candidate: ProofPayload | null = null;
+      if (parsed && typeof parsed === "object" && parsed.proofs && typeof parsed.proofs === "object") {
+        candidate = parsed;
+      } else if (Array.isArray(parsed)) {
+        candidate = { root: "", proofs: address ? { [address.toLowerCase()]: { proof: parsed } } : {} };
+      } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.proof)) {
+        candidate = { root: parsed.root ?? "", proofs: address ? { [address.toLowerCase()]: parsed } : {} };
+      }
+      const valid = Boolean(candidate && address && candidate.proofs[address.toLowerCase()]?.proof);
+      setProofData(candidate);
+      setError(valid ? undefined : "This proof is valid JSON, but it does not contain a proof for the connected wallet.");
+    } catch {
+      setProofData(null);
+      setError("Proof must be creator JSON, an array of proof hashes, or an object with a proof array.");
+    }
+  }, [address, proofText]);
 
-  const userProof = proofData && typeof proofData === "object" && proofData.proofs && address
+  const userProof = proofData && address && proofData.proofs[address.toLowerCase()]?.proof
     ? proofData.proofs[address.toLowerCase()] ?? null
     : null;
   const signatureWindow = event ? Number(event.createdAt) * 1000 + 37 * 86400000 > Date.now() : false;
   const canMintPublic = Boolean(event?.isPublic && !claimed);
-  const canMintAllowlist = Boolean(event?.allowlistRoot !== "0x0000000000000000000000000000000000000000000000000000000000000000" && userProof && !claimed);
+  const hasAllowlistRoot = Boolean(event && event.allowlistRoot !== ZERO_HASH);
+  const canMintAllowlist = Boolean(hasAllowlistRoot && userProof && !claimed);
   const canMintSignature = Boolean(signature && !claimed && signatureWindow);
 
   const mint = (mode: "public" | "allowlist" | "signature") => writeContract(mode === "public" ? {
@@ -60,7 +98,7 @@ function MintPage() {
     args: [BigInt(selected)]
   } : mode === "allowlist" ? {
     address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "allowlistMint",
-    args: [BigInt(selected), userProof.proof as `0x${string}`[]]
+    args: [BigInt(selected), userProof!.proof as `0x${string}`[]]
   } : {
     address: CONTRACT_ADDRESS, abi: poapAbi, functionName: "mintWithSignature",
     args: [BigInt(selected), signature as `0x${string}`]
@@ -95,14 +133,24 @@ function MintPage() {
             );
           })}
           {(error || txError || receiptStatus === "error") && <p className="text-sm text-rose-400">{error ?? (txError instanceof Error ? txError.message : "Could not confirm the transaction.")}</p>}
-          {(writeSuccess || receiptStatus === "success") && <p className="rounded-2xl bg-emerald-400/10 p-4 text-emerald-300">Minted successfully. <a className="underline" target="_blank" href={`https://sepolia.basescan.org/tx/${txHash}`}>Verify transaction</a></p>}
+          {(writeSuccess || receiptStatus === "success") && (
+            <div className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-5 text-emerald-200">
+              <h2 className="text-xl font-black">POAP minted</h2>
+              <p className="mt-2 text-sm opacity-80">The transaction is confirmed on Base Sepolia. Your collection updates from onchain mint history.</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <a className="btn-ghost" target="_blank" rel="noreferrer" href={`https://sepolia.basescan.org/tx/${txHash}`}>BaseScan transaction</a>
+                <Link className="btn-ghost" href="/gallery">View in Gallery</Link>
+                <Link className="btn-ghost" href={`/verify?wallet=${address ?? ""}&eventId=${selected}`}>Verify ownership</Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-export default dynamic(() => Promise.resolve(MintPage), {
+export default dynamic(() => Promise.resolve(MintExperience), {
   ssr: false,
   loading: () => <div className="p-12 opacity-70">Loading mint center…</div>
 });
